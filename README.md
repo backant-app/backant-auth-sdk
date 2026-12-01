@@ -1,17 +1,17 @@
-# @backant/auth-sdk
+# @backant-app/auth-sdk
 
 Lightweight TypeScript client for Backant application authentication, MFA, OAuth, and organization APIs.
 
 ## Install
 
 ```bash
-npm install @backant/auth-sdk
+npm install @backant-app/auth-sdk
 ```
 
 ## Quick Start
 
 ```ts
-import { createAuthSDK } from "@backant/auth-sdk";
+import { createAuthSDK } from "@backant-app/auth-sdk";
 
 const auth = createAuthSDK({
   baseUrl: "https://api.backant.app",

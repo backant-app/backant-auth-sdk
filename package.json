@@ -1,5 +1,5 @@
 {
-  "name": "@backant/auth-sdk",
+  "name": "@backant-app/auth-sdk",
   "version": "0.1.0",
   "description": "Lightweight TypeScript client for Backant application authentication, MFA, OAuth, and organization APIs.",
   "license": "MIT",

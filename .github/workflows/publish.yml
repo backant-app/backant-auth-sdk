@@ -1,4 +1,4 @@
-name: Publish @backant/auth-sdk
+name: Publish @backant-app/auth-sdk
 
 on:
   push:
