@@ -1,20 +1,46 @@
 {
   "name": "@backant/auth-sdk",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Lightweight TypeScript client for Backant application authentication, MFA, OAuth, and organization APIs.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frknrhn/backant-auth-sdk.git"
+  },
+  "homepage": "https://github.com/frknrhn/backant-auth-sdk#readme",
+  "keywords": [
+    "backant",
+    "auth",
+    "sdk",
+    "authentication",
+    "organizations",
+    "mfa",
+    "oauth"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "files": [
     "dist",
-    "src",
-    "tsconfig.json"
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "npx tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "test": "vitest run",
-    "postinstall": "npm run build"
+    "prepublishOnly": "npm run clean && npm run build && npm test"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
