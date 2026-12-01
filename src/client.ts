@@ -17,6 +17,22 @@ export interface AuthApiResult<T = unknown> {
   message?: string;
 }
 
+export interface AuthOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  ownerUserId: string;
+  roles: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuthOrganizationMembership {
+  organization: AuthOrganization;
+  roles: string[];
+}
+
 type RequestOptions = RequestInit & { auth?: boolean };
 
 function trimBaseUrl(baseUrl: string): string {
@@ -45,6 +61,12 @@ export function createAuthSDK(input: AuthSDKConfig) {
 
   function setOrganizationId(organizationId: string | null): void {
     storage.setOrganizationId(organizationId);
+  }
+
+  function persistTokenFromResult(result: AuthApiResult<{ token?: unknown }>): void {
+    if (result.success && result.data && typeof result.data.token === "string") {
+      setAccessToken(result.data.token);
+    }
   }
 
   function authorizationHeaders(includeOrg = true): Record<string, string> {
@@ -91,50 +113,123 @@ export function createAuthSDK(input: AuthSDKConfig) {
     authorizationHeaders,
     getLiveQueryAuthHeaders,
     getOAuthStartUrl: (provider: "google" | "github") => `${authBase()}/oauth/${provider}/start`,
-    register: (email: string, password: string) =>
-      request<{ token?: string; verificationRequired?: boolean; user?: unknown }>("/register", {
+    register: async (email: string, password: string) => {
+      const result = await request<{ token?: string; verificationRequired?: boolean; user?: unknown }>("/register", {
         method: "POST",
         auth: false,
         body: JSON.stringify({ email, password }),
-      }),
-    login: (email: string, password: string) =>
-      request<{ token?: string; mfaRequired?: boolean; challengeToken?: string; user?: unknown }>("/login", {
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
+    login: async (email: string, password: string) => {
+      const result = await request<{
+        token?: string;
+        mfaRequired?: boolean;
+        mfaEnrollmentRequired?: boolean;
+        mfaEnrollmentToken?: string;
+        challengeToken?: string;
+        user?: unknown;
+      }>("/login", {
         method: "POST",
         auth: false,
         body: JSON.stringify({ email, password }),
-      }),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
     logout: async () => {
       await request("/logout", { method: "POST" });
       setAccessToken(null);
       return { success: true };
     },
+    logoutAll: async () => {
+      await request("/logout-all", { method: "POST" });
+      setAccessToken(null);
+      return { success: true };
+    },
     me: () => request("/me", { method: "GET" }),
-    verifyEmail: (token: string) =>
-      request("/email/verify", { method: "POST", auth: false, body: JSON.stringify({ token }) }),
+    verifyEmail: async (token: string) => {
+      const result = await request<{ token?: string }>("/email/verify", {
+        method: "POST",
+        auth: false,
+        body: JSON.stringify({ token }),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
     requestPasswordReset: (email: string) =>
       request("/password-reset/request", { method: "POST", auth: false, body: JSON.stringify({ email }) }),
     confirmPasswordReset: (token: string, password: string) =>
       request("/password-reset/confirm", { method: "POST", auth: false, body: JSON.stringify({ token, password }) }),
     requestMagicLink: (email: string) =>
       request("/magic-link/request", { method: "POST", auth: false, body: JSON.stringify({ email }) }),
-    consumeMagicLink: (token: string) =>
-      request<{ token?: string; expiresAt?: string; user?: unknown }>("/magic-link/consume", {
+    consumeMagicLink: async (token: string) => {
+      const result = await request<{ token?: string; expiresAt?: string; user?: unknown }>("/magic-link/consume", {
         method: "POST",
         auth: false,
         body: JSON.stringify({ token }),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
+    enrollMfa: (options?: { mfaEnrollmentToken?: string }) =>
+      request<{ secret: string; otpauthUrl: string; issuer: string }>("/mfa/enroll", {
+        method: "POST",
+        auth: options?.mfaEnrollmentToken ? false : undefined,
+        body: options?.mfaEnrollmentToken
+          ? JSON.stringify({ mfaEnrollmentToken: options.mfaEnrollmentToken })
+          : undefined,
       }),
-    enrollMfa: () => request<{ secret: string; otpauthUrl: string; issuer: string }>("/mfa/enroll", { method: "POST" }),
-    verifyMfaEnrollment: (code: string) =>
-      request<{ recoveryCodes: string[] }>("/mfa/verify-enroll", { method: "POST", body: JSON.stringify({ code }) }),
-    completeMfaChallenge: (challengeToken: string, code: string, recoveryCode?: string) =>
-      request<{ token?: string; expiresAt?: string; user?: unknown }>("/mfa/challenge", {
+    enrollMfaWithEnrollmentToken: (mfaEnrollmentToken: string) =>
+      request<{ secret: string; otpauthUrl: string; issuer: string }>("/mfa/enroll", {
+        method: "POST",
+        auth: false,
+        body: JSON.stringify({ mfaEnrollmentToken }),
+      }),
+    verifyMfaEnrollment: async (code: string, options?: { mfaEnrollmentToken?: string }) => {
+      const result = await request<{ recoveryCodes: string[]; token?: string }>("/mfa/verify-enroll", {
+        method: "POST",
+        auth: options?.mfaEnrollmentToken ? false : undefined,
+        body: JSON.stringify(
+          options?.mfaEnrollmentToken ? { code, mfaEnrollmentToken: options.mfaEnrollmentToken } : { code },
+        ),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
+    verifyMfaEnrollmentWithToken: async (code: string, mfaEnrollmentToken: string) => {
+      const result = await request<{ recoveryCodes: string[]; token?: string }>("/mfa/verify-enroll", {
+        method: "POST",
+        auth: false,
+        body: JSON.stringify({ code, mfaEnrollmentToken }),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
+    completeMfaChallenge: async (challengeToken: string, code: string, recoveryCode?: string) => {
+      const result = await request<{ token?: string; expiresAt?: string; user?: unknown }>("/mfa/challenge", {
         method: "POST",
         auth: false,
         body: JSON.stringify({ challengeToken, code, recoveryCode }),
-      }),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
+    disableMfa: (input: { password?: string; code?: string; recoveryCode?: string }) =>
+      request("/mfa/disable", { method: "POST", body: JSON.stringify(input) }),
     regenerateMfaRecoveryCodes: () =>
       request<{ recoveryCodes: string[] }>("/mfa/recovery-codes/regenerate", { method: "POST" }),
-    listOrganizations: () => request<{ id: string; name: string; slug: string }[]>("/organizations"),
+    exchangeOAuthCode: async (code: string) => {
+      const result = await request<{ token?: string; expiresAt?: string; user?: unknown }>("/oauth/exchange", {
+        method: "POST",
+        auth: false,
+        body: JSON.stringify({ code }),
+      });
+      persistTokenFromResult(result);
+      return result;
+    },
+    listOrganizations: () => request<AuthOrganizationMembership[]>("/organizations"),
     acceptInvite: (invitationId: string, token: string) =>
       request("/invitations/" + encodeURIComponent(invitationId) + "/accept", {
         method: "POST",
