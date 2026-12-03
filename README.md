@@ -40,3 +40,18 @@ await auth.logoutAll();
 
 - Start OAuth: redirect the browser to `auth.getOAuthStartUrl("google" | "github")`. On callback, read the one-time `code` from the URL fragment and exchange it via `await auth.exchangeOAuthCode(code)`.
 - MFA enrollment / verification: `enrollMfa()`, `verifyMfaEnrollment(code)`, `completeMfaChallenge(challengeToken, code)`, and `disableMfa({ password | code | recoveryCode })`.
+
+## Built-in Storage (Cloudflare R2)
+
+Upload files directly to Backant's built-in R2 storage via short-lived presigned URLs (automatic multipart upload above 10 MB):
+
+```ts
+const { data: asset } = await auth.storage.upload(file, {
+  visibility: "private",
+  onProgress: (pct) => console.log(`${pct}%`),
+});
+
+const { data: signed } = await auth.storage.getSignedUrl(asset.id, { download: true });
+const { data: list } = await auth.storage.list({ limit: 50 });
+await auth.storage.delete(asset.id);
+```
