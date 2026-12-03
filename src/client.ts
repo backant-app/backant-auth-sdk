@@ -1,5 +1,6 @@
 import type { AuthTokenStorage } from "./storage.js";
 import { createMemoryAuthStorage, createLocalStorageAuthStorage } from "./storage.js";
+import { createStorageClient } from "./storage-client.js";
 
 export type AuthEnvironment = "dev" | "staging" | "prod";
 
@@ -112,6 +113,12 @@ export function createAuthSDK(input: AuthSDKConfig) {
     setOrganizationId,
     authorizationHeaders,
     getLiveQueryAuthHeaders,
+    storage: createStorageClient({
+      baseUrl,
+      serverId,
+      env,
+      getAuthHeaders: getLiveQueryAuthHeaders,
+    }),
     getOAuthStartUrl: (provider: "google" | "github") => `${authBase()}/oauth/${provider}/start`,
     register: async (email: string, password: string) => {
       const result = await request<{ token?: string; verificationRequired?: boolean; user?: unknown }>("/register", {
