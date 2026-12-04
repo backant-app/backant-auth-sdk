@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/frknrhn/backant-auth-sdk.git"
+    "url": "git+https://github.com/backant-app/backant-auth-sdk.git"
   },
-  "homepage": "https://github.com/frknrhn/backant-auth-sdk#readme",
+  "homepage": "https://github.com/backant-app/backant-auth-sdk#readme",
   "keywords": [
     "backant",
     "auth",
