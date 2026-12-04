@@ -43,6 +43,8 @@ await auth.logoutAll();
 
 ## Built-in Storage (Cloudflare R2)
 
+> **Authentication required:** `auth.storage.*` calls `/:serverId/:env/storage/*` and requires an active user session (`auth.login()` / OAuth / magic link). Unauthenticated requests return `401 Authentication required for storage operation`. For public or single-user apps without login, issue presigned PUT URLs from a Backant Action using `ctx.assets.getUploadUrl()` + `ctx.assets.completeUpload(uploadId)` instead.
+
 Upload files directly to Backant's built-in R2 storage via short-lived presigned URLs (automatic multipart upload above 10 MB):
 
 ```ts
