@@ -119,7 +119,19 @@ export function createAuthSDK(input: AuthSDKConfig) {
       env,
       getAuthHeaders: getLiveQueryAuthHeaders,
     }),
-    getOAuthStartUrl: (provider: "google" | "github") => `${authBase()}/oauth/${provider}/start`,
+    getOAuthStartUrl: (provider: "google" | "github", options?: { redirectBaseUrl?: string }) => {
+      const base = `${authBase()}/oauth/${provider}/start`;
+      const explicit = options?.redirectBaseUrl?.trim();
+      const browserOrigin =
+        typeof window !== "undefined" &&
+        window.location?.origin &&
+        /^https?:\/\//i.test(window.location.origin)
+          ? window.location.origin
+          : "";
+      const redirectBase = explicit || browserOrigin;
+      if (!redirectBase) return base;
+      return `${base}?redirectBaseUrl=${encodeURIComponent(redirectBase)}`;
+    },
     register: async (email: string, password: string) => {
       const result = await request<{ token?: string; verificationRequired?: boolean; user?: unknown }>("/register", {
         method: "POST",
