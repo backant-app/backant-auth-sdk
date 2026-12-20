@@ -43,6 +43,12 @@ describe("auth sdk session flow", () => {
       if (url === `${AUTH_PREFIX}/logout-all` && method === "POST") {
         return new Response(null, { status: 204 });
       }
+      if (url === `${AUTH_PREFIX}/me` && method === "DELETE") {
+        if (!authHeader?.startsWith("Bearer ")) {
+          return json({ success: false, error: "Application authentication required" }, 401);
+        }
+        return new Response(null, { status: 204 });
+      }
       return json({ success: false, error: `Unexpected request: ${url}` }, 500);
     });
   });
@@ -84,6 +90,21 @@ describe("auth sdk session flow", () => {
     const meAfterLogout = await sdk.me();
     expect(meAfterLogout.success).toBe(false);
     expect(authHeader).toBeUndefined();
+  });
+
+  it("deleteAccount sends DELETE /me and clears the stored access token", async () => {
+    const sdk = createAuthSDK({
+      baseUrl: BASE,
+      serverId: SERVER,
+      env: "dev",
+      storage: createMemoryAuthStorage(),
+    });
+    await sdk.login("a@b.com", "secret");
+    expect(sdk.getAccessToken()).toBe("session-token-abc");
+
+    const deleted = await sdk.deleteAccount();
+    expect(deleted.success).toBe(true);
+    expect(sdk.getAccessToken()).toBeNull();
   });
 });
 

@@ -34,6 +34,7 @@ if (orgs.data?.[0]) {
 const headers = auth.getLiveQueryAuthHeaders();
 
 await auth.logoutAll();
+await auth.deleteAccount(); // permanently deletes the signed-in user (DELETE /me)
 ```
 
 ## OAuth & MFA

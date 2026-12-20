@@ -168,6 +168,11 @@ export function createAuthSDK(input: AuthSDKConfig) {
       return { success: true };
     },
     me: () => request("/me", { method: "GET" }),
+    deleteAccount: async () => {
+      await request("/me", { method: "DELETE" });
+      setAccessToken(null);
+      return { success: true };
+    },
     verifyEmail: async (token: string) => {
       const result = await request<{ token?: string }>("/email/verify", {
         method: "POST",
