@@ -12,6 +12,8 @@ export interface StorageAsset {
   visibility: StorageAssetVisibility;
   status: string;
   createdAt: number;
+  lastReferencedAt?: number;
+  expiresAt?: number;
   createdBy: string;
   env: string;
   metadata: Record<string, unknown>;
@@ -34,6 +36,15 @@ export interface StorageUploadOptions {
   type?: StorageAssetType;
   metadata?: Record<string, unknown>;
   multipartThresholdBytes?: number;
+  /**
+   * Automatically compute SHA-256 on single-part uploads and reuse an identical
+   * active asset owned by the same caller without re-uploading bytes (default: true).
+   */
+  deduplicate?: boolean;
+  /**
+   * Optional expiration lifetime in seconds for temporary/ephemeral assets.
+   */
+  ttlSeconds?: number;
   onProgress?: (percent: number) => void;
 }
 
@@ -61,6 +72,25 @@ function trimBaseUrl(baseUrl: string): string {
 function resolveTargetUrl(baseUrl: string, rawUrl: string): string {
   if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
   return `${trimBaseUrl(baseUrl)}${rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`}`;
+}
+
+async function computeBlobSha256Hex(blob: Blob): Promise<string | undefined> {
+  try {
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle || typeof blob.arrayBuffer !== "function") {
+      return undefined;
+    }
+    const buffer = await blob.arrayBuffer();
+    const digest = await subtle.digest("SHA-256", buffer);
+    const bytes = new Uint8Array(digest);
+    let hex = "";
+    for (let i = 0; i < bytes.length; i++) {
+      hex += bytes[i]!.toString(16).padStart(2, "0");
+    }
+    return hex;
+  } catch {
+    return undefined;
+  }
 }
 
 export function createStorageClient(config: StorageClientConfig) {
@@ -150,12 +180,18 @@ export function createStorageClient(config: StorageClientConfig) {
         options.multipartThresholdBytes ?? DEFAULT_MULTIPART_THRESHOLD;
 
       if (file.size <= threshold) {
+        const shouldDeduplicate = options.deduplicate !== false;
+        const checksum = shouldDeduplicate
+          ? await computeBlobSha256Hex(file)
+          : undefined;
+
         const presign = await apiRequest<{
           uploadId: string;
           assetId: string;
-          mode: "presigned" | "direct_proxy";
+          mode: "presigned" | "direct_proxy" | "deduplicated";
           uploadUrl: string;
           headers: Record<string, string>;
+          asset?: StorageAsset;
         }>("/uploads/presign", {
           method: "POST",
           body: JSON.stringify({
@@ -165,6 +201,11 @@ export function createStorageClient(config: StorageClientConfig) {
             visibility,
             type: options.type,
             metadata: options.metadata,
+            ...(checksum ? { checksum } : {}),
+            deduplicate: shouldDeduplicate,
+            ...(options.ttlSeconds !== undefined
+              ? { ttlSeconds: options.ttlSeconds }
+              : {}),
           }),
         });
 
@@ -172,6 +213,14 @@ export function createStorageClient(config: StorageClientConfig) {
           return {
             success: false,
             error: presign.error || "Failed to initialize upload",
+          };
+        }
+
+        if (presign.data.mode === "deduplicated" && presign.data.asset) {
+          options.onProgress?.(100);
+          return {
+            success: true,
+            data: presign.data.asset,
           };
         }
 
@@ -200,7 +249,10 @@ export function createStorageClient(config: StorageClientConfig) {
 
         const completed = await apiRequest<StorageAsset>(
           `/uploads/${encodeURIComponent(presign.data.uploadId)}/complete`,
-          { method: "POST", body: JSON.stringify({}) }
+          {
+            method: "POST",
+            body: JSON.stringify(checksum ? { checksum } : {}),
+          }
         );
         if (completed.success) options.onProgress?.(100);
         return completed;

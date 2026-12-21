@@ -46,11 +46,13 @@ await auth.deleteAccount(); // permanently deletes the signed-in user (DELETE /m
 
 > **Authentication required:** `auth.storage.*` calls `/:serverId/:env/storage/*` and requires an active user session (`auth.login()` / OAuth / magic link). Unauthenticated requests return `401 Authentication required for storage operation`. For public or single-user apps without login, issue presigned PUT URLs from a Backant Action using `ctx.assets.getUploadUrl()` + `ctx.assets.completeUpload(uploadId)` instead.
 
-Upload files directly to Backant's built-in R2 storage via short-lived presigned URLs (automatic multipart upload above 10 MB):
+Upload files directly to Backant's built-in R2 storage via short-lived presigned URLs (single-part uploads `<= 10 MB` compute SHA-256 via Web Crypto and deduplicate identical caller-owned files automatically by default; files `> 10 MB` use chunked multipart upload):
 
 ```ts
 const { data: asset } = await auth.storage.upload(file, {
   visibility: "private",
+  // deduplicate: false, // optional: force a separate new asset copy
+  // ttlSeconds: 86400,  // optional: expire temporary unreferenced uploads
   onProgress: (pct) => console.log(`${pct}%`),
 });
 
